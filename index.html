@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🎄 Compartir Navideño 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f8fafc; }
+    .festive-gradient { background: linear-gradient(135deg, #991b1b 0%, #b91c1c 55%, #15803d 100%); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-16">
+
+  <!-- Encabezado -->
+  <header class="festive-gradient text-white shadow-lg">
+    <div class="max-w-2xl mx-auto px-4 pt-6 pb-7">
+      <div class="flex items-center justify-between gap-2 mb-2">
+        <span class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-sm text-xs font-semibold px-3 py-1 rounded-full">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+          <span id="status-text">En vivo · Sincronizado</span>
+        </span>
+        <span class="text-xs font-medium text-white/85">Grupo ~27 personas</span>
+      </div>
+
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">🎄 Compartir Navideño 2026</h1>
+      <p class="text-white/90 text-sm mt-1">Elige lo que vas a llevar para apartar tu cupo al instante.</p>
+
+      <!-- Datos del evento -->
+      <div class="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-2 bg-black/20 rounded-xl p-3 text-xs sm:text-sm">
+        <div class="flex items-center gap-2">
+          <span>📅</span>
+          <div>
+            <div class="text-white/70 text-[11px] uppercase font-semibold">Fecha</div>
+            <div id="display-fecha" class="font-bold">Diciembre 2026</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span>⏰</span>
+          <div>
+            <div class="text-white/70 text-[11px] uppercase font-semibold">Hora</div>
+            <div id="display-hora" class="font-bold">Por definir</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span>📍</span>
+          <div>
+            <div class="text-white/70 text-[11px] uppercase font-semibold">Lugar</div>
+            <div id="display-lugar" class="font-bold">Por confirmar</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Barra de progreso -->
+      <div class="mt-4 bg-white/15 rounded-xl p-3">
+        <div class="flex justify-between text-xs font-semibold mb-1.5">
+          <span>Progreso del compartir</span>
+          <span id="progress-label">Cargando cupos...</span>
+        </div>
+        <div class="w-full bg-black/25 rounded-full h-2.5 overflow-hidden">
+          <div id="progress-bar" class="bg-amber-300 h-2.5 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="max-w-2xl mx-auto px-4 mt-5">
+    <!-- Botón aporte libre -->
+    <div class="mb-5 flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
+      <div class="text-xs sm:text-sm text-slate-600">
+        ¿Quieres traer algo distinto que no está en la lista?
+      </div>
+      <button onclick="abrirModalLibre()" class="w-full sm:w-auto bg-emerald-700 hover:bg-emerald-800 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-lg transition shadow-sm">
+        ➕ Agregar otro artículo
+      </button>
+    </div>
+
+    <!-- Contenedor dinámico de categorías -->
+    <div id="lista-categorias" class="space-y-6">
+      <div class="text-center py-12 text-slate-400 text-sm">Cargando lista navideña...</div>
+    </div>
+
+    <!-- Pie y acceso organizador -->
+    <footer class="mt-10 pt-6 border-t border-slate-200 text-center text-xs text-slate-500 space-y-3">
+      <p>Los cupos se bloquean automáticamente para evitar repetir platos.</p>
+      <button onclick="abrirAdmin()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-700 font-semibold transition">
+        ⚙️ Modo Organizador
+      </button>
+    </footer>
+  </main>
+
+  <!-- MODAL 1: Apartar cupo -->
+  <div id="modal-apartar" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <span id="modal-item-cat" class="text-[11px] font-bold uppercase tracking-wider text-red-700 bg-red-50 px-2.5 py-0.5 rounded-full">Categoría</span>
+          <h2 id="modal-item-nombre" class="text-xl font-extrabold text-slate-900 mt-1.5">Artículo</h2>
+          <p id="modal-item-desc" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+        <button onclick="cerrarModal('modal-apartar')" class="text-slate-400 hover:text-slate-700 text-xl leading-none p-1">&times;</button>
+      </div>
+
+      <form onsubmit="procesarReserva(event)" class="mt-4 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tu nombre y apellido *</label>
+          <input id="input-nombre-invitado" type="text" required maxlength="45" placeholder="Ej. María Pérez"
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-red-600" />
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="cerrarModal('modal-apartar')" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">
+            Cancelar
+          </button>
+          <button id="btn-confirmar-reserva" type="submit" class="flex-1 py-2.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-sm font-bold shadow">
+            Confirmar cupo
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: Aporte libre -->
+  <div id="modal-libre" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl">
+      <div class="flex justify-between items-center">
+        <h2 class="text-lg font-extrabold text-slate-900">➕ Agregar otro artículo</h2>
+        <button onclick="cerrarModal('modal-libre')" class="text-slate-400 hover:text-slate-700 text-xl leading-none p-1">&times;</button>
+      </div>
+
+      <form onsubmit="procesarAporteLibre(event)" class="mt-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Categoría</label>
+          <select id="libre-categoria" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-sm bg-white">
+            <option value="Platos Principales">Platos Principales</option>
+            <option value="Pasapalos y Picadera">Pasapalos y Picadera</option>
+            <option value="Postres y Dulces">Postres y Dulces</option>
+            <option value="Bebidas y Hielo">Bebidas y Hielo</option>
+            <option value="Desechables y Logística">Desechables y Logística</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">¿Qué vas a llevar? *</label>
+          <input id="libre-articulo" type="text" required maxlength="60" placeholder="Ej. Queso crema con mermelada y galletas"
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">Tu nombre *</label>
+          <input id="libre-invitado" type="text" required maxlength="45" placeholder="Ej. Carlos Gómez"
+            class="w-full border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm" />
+        </div>
+        <div class="flex gap-2 pt-2">
+          <button type="button" onclick="cerrarModal('modal-libre')" class="flex-1 py-2.5 rounded-xl border border-slate-300 text-slate-700 text-sm font-semibold">
+            Cancelar
+          </button>
+          <button id="btn-confirmar-libre" type="submit" class="flex-1 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-bold shadow">
+            Agregar y apartar
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: Retorno a WhatsApp -->
+  <div id="modal-whatsapp" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl text-center">
+      <div class="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center text-2xl mx-auto mb-2">✅</div>
+      <h2 class="text-xl font-extrabold text-slate-900">¡Cupo apartado con éxito!</h2>
+      <p class="text-xs text-slate-500 mt-1">Avísale al grupo de WhatsApp para que todos vean qué ya está cubierto:</p>
+
+      <pre id="wa-preview" class="mt-3 text-left whitespace-pre-wrap bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 text-xs text-slate-800 font-sans"></pre>
+
+      <div class="mt-4 space-y-2">
+        <a id="wa-link" href="#" target="_blank" rel="noopener"
+          class="block w-full py-3 rounded-xl bg-[#25D366] hover:bg-[#1ebe5d] text-white font-extrabold text-sm shadow transition">
+          📲 Enviar aviso por WhatsApp
+        </a>
+        <div class="flex gap-2">
+          <button onclick="copiarTextoWa()" class="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
+            📋 Copiar texto
+          </button>
+          <button onclick="cerrarModal('modal-whatsapp')" class="flex-1 py-2 rounded-xl border border-slate-200 text-slate-600 text-xs font-semibold">
+            Cerrar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: Modo Organizador -->
+  <div id="modal-admin" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs hidden items-center justify-center p-4 z-50 overflow-y-auto">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-2xl my-8 max-h-[90vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+        <h2 class="text-lg font-extrabold text-slate-900">⚙️ Panel de Organizador</h2>
+        <button onclick="cerrarModal('modal-admin')" class="text-slate-400 hover:text-slate-700 text-xl leading-none p-1">&times;</button>
+      </div>
+
+      <!-- 1. Datos del evento -->
+      <div class="mt-4 space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <h3 class="text-xs font-extrabold uppercase text-slate-600">1. Datos del evento e invitación</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input id="admin-fecha" type="text" placeholder="Fecha (Ej. Viernes 18 Dic)" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+          <input id="admin-hora" type="text" placeholder="Hora (Ej. 12:30 PM)" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+          <input id="admin-lugar" type="text" placeholder="Lugar (Ej. Sala de reuniones)" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+        </div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="guardarDatosEvento()" class="flex-1 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold py-2 px-3 rounded-lg">
+            Guardar datos
+          </button>
+          <button onclick="copiarInvitacionConDatos()" class="flex-1 bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold py-2 px-3 rounded-lg">
+            📲 Copiar link con fecha/lugar
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Agregar nuevo rubro -->
+      <form onsubmit="adminAgregarItem(event)" class="mt-4 space-y-2.5 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <h3 class="text-xs font-extrabold uppercase text-slate-600">2. Añadir artículo a la lista</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <select id="admin-new-cat" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white">
+            <option value="Platos Principales">Platos Principales</option>
+            <option value="Pasapalos y Picadera">Pasapalos y Picadera</option>
+            <option value="Postres y Dulces">Postres y Dulces</option>
+            <option value="Bebidas y Hielo">Bebidas y Hielo</option>
+            <option value="Desechables y Logística">Desechables y Logística</option>
+          </select>
+          <input id="admin-new-nombre" type="text" required placeholder="Nombre del artículo" class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <input id="admin-new-desc" type="text" placeholder="Referencia / porción" class="col-span-2 border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+          <input id="admin-new-cupos" type="number" min="1" max="20" value="1" required class="border border-slate-300 rounded-lg px-2.5 py-2 text-xs bg-white" />
+        </div>
+        <button type="submit" class="w-full bg-red-700 hover:bg-red-800 text-white text-xs font-bold py-2 rounded-lg">
+          ➕ Crear artículo en la lista
+        </button>
+      </form>
+
+      <!-- 3. Resumen y liberar cupos -->
+      <div class="mt-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-extrabold uppercase text-slate-600">3. Anotados y liberación de cupos</h3>
+          <button onclick="copiarResumenTotal()" class="bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs font-extrabold px-3 py-1.5 rounded-lg">
+            📋 Copiar resumen total
+          </button>
+        </div>
+        <div id="admin-lista-reservas" class="space-y-2 max-h-60 overflow-y-auto pr-1 text-xs"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = "https://cyqbnwhpcffkdenxwsth.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_fNGMyFcXEWxmHQwjvt2dog_l4CZO85A";
+    const ADMIN_PIN = "2026";
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let itemsCache = [];
+    let itemSeleccionado = null;
+    let ultimoMensajeWa = "";
+
+    const CATEGORIAS_ORDEN = [
+      "Platos Principales",
+      "Pasapalos y Picadera",
+      "Postres y Dulces",
+      "Bebidas y Hielo",
+      "Desechables y Logística"
+    ];
+
+    const ICONOS_CAT = {
+      "Platos Principales": "🍽️",
+      "Pasapalos y Picadera": "🧀",
+      "Postres y Dulces": "🍰",
+      "Bebidas y Hielo": "🥂",
+      "Desechables y Logística": "🛍️"
+    };
+
+    function generarId() {
+      if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function inicializarDatosEvento() {
+      const params = new URLSearchParams(window.location.search);
+      const saved = JSON.parse(localStorage.getItem("compartir_evento_info") || "{}");
+
+      const info = {
+        fecha: params.get("fecha") || saved.fecha || "Diciembre 2026",
+        hora: params.get("hora") || saved.hora || "Por definir",
+        lugar: params.get("lugar") || saved.lugar || "Por confirmar"
+      };
+
+      if (params.get("fecha") || params.get("hora") || params.get("lugar")) {
+        localStorage.setItem("compartir_evento_info", JSON.stringify(info));
+      }
+
+      document.getElementById("display-fecha").textContent = info.fecha;
+      document.getElementById("display-hora").textContent = info.hora;
+      document.getElementById("display-lugar").textContent = info.lugar;
+
+      document.getElementById("admin-fecha").value = info.fecha;
+      document.getElementById("admin-hora").value = info.hora;
+      document.getElementById("admin-lugar").value = info.lugar;
+
+      const nombreGuardado = localStorage.getItem("compartir_mi_nombre") || "";
+      document.getElementById("input-nombre-invitado").value = nombreGuardado;
+      document.getElementById("libre-invitado").value = nombreGuardado;
+    }
+
+    async function cargarItems() {
+      const { data, error } = await db
+        .from("compartir_items")
+        .select("*")
+        .order("orden", { ascending: true })
+        .order("id", { ascending: true });
+
+      if (error) {
+        document.getElementById("status-dot").className = "w-2 h-2 rounded-full bg-red-400";
+        document.getElementById("status-text").textContent = "Error de conexión";
+        document.getElementById("lista-categorias").innerHTML = `
+          <div class="bg-red-50 border border-red-200 text-red-800 p-4 rounded-xl text-sm">
+            No se pudo conectar con la base de datos: ${escapeHtml(error.message)}
+          </div>`;
+        return;
+      }
+
+      document.getElementById("status-dot").className = "w-2 h-2 rounded-full bg-emerald-300 animate-pulse";
+      document.getElementById("status-text").textContent = "En vivo · Sincronizado";
+
+      itemsCache = data || [];
+      renderizarLista();
+      renderizarAdminReservas();
+    }
+
+    function suscribirRealtime() {
+      db.channel("compartir-navideno-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "compartir_items" }, () => {
+          cargarItems();
+        })
+        .subscribe();
+    }
+
+    function renderizarLista() {
+      const contenedor = document.getElementById("lista-categorias");
+      if (!itemsCache.length) {
+        contenedor.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">Aún no hay artículos cargados.</div>`;
+        return;
+      }
+
+      let totalCupos = 0;
+      let totalOcupados = 0;
+
+      const grupos = {};
+      itemsCache.forEach(item => {
+        const ocupados = Array.isArray(item.invitados) ? item.invitados.length : 0;
+        totalCupos += item.cupos_totales;
+        totalOcupados += Math.min(ocupados, item.cupos_totales);
+
+        if (!grupos[item.categoria]) grupos[item.categoria] = [];
+        grupos[item.categoria].push(item);
+      });
+
+      const pct = totalCupos > 0 ? Math.round((totalOcupados / totalCupos) * 100) : 0;
+      document.getElementById("progress-label").textContent = `${totalOcupados} de ${totalCupos} cupos cubiertos (${pct}%)`;
+      document.getElementById("progress-bar").style.width = `${pct}%`;
+
+      const categoriasPresentes = [
+        ...CATEGORIAS_ORDEN.filter(c => grupos[c]),
+        ...Object.keys(grupos).filter(c => !CATEGORIAS_ORDEN.includes(c))
+      ];
+
+      contenedor.innerHTML = categoriasPresentes.map(cat => {
+        const icono = ICONOS_CAT[cat] || "🎄";
+        const tarjetas = grupos[cat].map(item => {
+          const invitados = Array.isArray(item.invitados) ? item.invitados : [];
+          const ocupados = invitados.length;
+          const disponibles = Math.max(0, item.cupos_totales - ocupados);
+          const lleno = disponibles === 0;
+
+          const chipsInvitados = invitados.length
+            ? `<div class="mt-2.5 flex flex-wrap gap-1.5">
+                ${invitados.map(inv => `
+                  <span class="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-semibold px-2.5 py-0.5 rounded-full">
+                    ✓ ${escapeHtml(inv.nombre)}
+                  </span>`).join("")}
+               </div>`
+            : "";
+
+          return `
+            <div class="bg-white border ${lleno ? 'border-slate-200 bg-slate-50/70' : 'border-slate-200 hover:border-red-300'} rounded-xl p-4 shadow-2xs transition">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <h3 class="font-bold text-base ${lleno ? 'line-through text-slate-400' : 'text-slate-900'}">
+                      ${escapeHtml(item.nombre)}
+                    </h3>
+                    <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                      lleno
+                        ? 'bg-slate-200 text-slate-600'
+                        : 'bg-amber-100 text-amber-900'
+                    }">
+                      ${lleno ? '¡Completo!' : `Quedan ${disponibles} de ${item.cupos_totales}`}
+                    </span>
+                  </div>
+                  ${item.descripcion ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(item.descripcion)}</p>` : ''}
+                </div>
+
+                <button
+                  onclick="abrirModalApartar(${item.id})"
+                  ${lleno ? 'disabled' : ''}
+                  class="shrink-0 px-3.5 py-2 rounded-xl text-xs font-extrabold transition ${
+                    lleno
+                      ? 'bg-slate-200 text-slate-400 cursor-not-allowed'
+                      : 'bg-red-700 hover:bg-red-800 active:scale-95 text-white shadow-xs'
+                  }">
+                  ${lleno ? 'Cubierto' : 'Apartar'}
+                </button>
+              </div>
+              ${chipsInvitados}
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <section>
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700 mb-2.5 flex items-center gap-1.5">
+              <span>${icono}</span>
+              <span>${escapeHtml(cat)}</span>
+            </h2>
+            <div class="space-y-2.5">${tarjetas}</div>
+          </section>
+        `;
+      }).join("");
+    }
+
+    function abrirModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove("hidden");
+      el.classList.add("flex");
+    }
+
+    function cerrarModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add("hidden");
+      el.classList.remove("flex");
+    }
+
+    function abrirModalApartar(itemId) {
+      const item = itemsCache.find(i => i.id === itemId);
+      if (!item) return;
+      itemSeleccionado = item;
+      document.getElementById("modal-item-cat").textContent = item.categoria;
+      document.getElementById("modal-item-nombre").textContent = item.nombre;
+      document.getElementById("modal-item-desc").textContent = item.descripcion || "";
+      abrirModal("modal-apartar");
+      setTimeout(() => document.getElementById("input-nombre-invitado").focus(), 100);
+    }
+
+    function abrirModalLibre() {
+      abrirModal("modal-libre");
+      setTimeout(() => document.getElementById("libre-articulo").focus(), 100);
+    }
+
+    async function procesarReserva(e) {
+      e.preventDefault();
+      if (!itemSeleccionado) return;
+
+      const nombre = document.getElementById("input-nombre-invitado").value.trim();
+      if (!nombre) return;
+
+      const btn = document.getElementById("btn-confirmar-reserva");
+      btn.disabled = true;
+      btn.textContent = "Apartando...";
+
+      localStorage.setItem("compartir_mi_nombre", nombre);
+      document.getElementById("libre-invitado").value = nombre;
+
+      const { data: exito, error } = await db.rpc("apartar_cupo", {
+        p_item_id: itemSeleccionado.id,
+        p_invitado: { id: generarId(), nombre }
+      });
+
+      btn.disabled = false;
+      btn.textContent = "Confirmar cupo";
+
+      if (error) {
+        alert("Error al apartar: " + error.message);
+        return;
+      }
+
+      cerrarModal("modal-apartar");
+      await cargarItems();
+
+      if (!exito) {
+        alert("¡Ups! Alguien acaba de tomar el último cupo de este artículo. Elige otro disponible.");
+        return;
+      }
+
+      mostrarConfirmacionWhatsapp(nombre, itemSeleccionado.nombre);
+    }
+
+    async function procesarAporteLibre(e) {
+      e.preventDefault();
+      const categoria = document.getElementById("libre-categoria").value;
+      const articulo = document.getElementById("libre-articulo").value.trim();
+      const nombre = document.getElementById("libre-invitado").value.trim();
+      if (!articulo || !nombre) return;
+
+      const btn = document.getElementById("btn-confirmar-libre");
+      btn.disabled = true;
+      btn.textContent = "Guardando...";
+
+      localStorage.setItem("compartir_mi_nombre", nombre);
+      document.getElementById("input-nombre-invitado").value = nombre;
+
+      const { error } = await db.from("compartir_items").insert({
+        categoria,
+        nombre: articulo,
+        descripcion: "Aporte adicional",
+        cupos_totales: 1,
+        invitados: [{ id: generarId(), nombre }],
+        orden: 99
+      });
+
+      btn.disabled = false;
+      btn.textContent = "Agregar y apartar";
+
+      if (error) {
+        alert("No se pudo agregar: " + error.message);
+        return;
+      }
+
+      document.getElementById("libre-articulo").value = "";
+      cerrarModal("modal-libre");
+      await cargarItems();
+      mostrarConfirmacionWhatsapp(nombre, articulo);
+    }
+
+    function mostrarConfirmacionWhatsapp(nombre, articulo) {
+      const urlLimpia = window.location.href;
+      ultimoMensajeWa = `🎄 *¡Listo! Ya me anoté para el Compartir Navideño 2026*\n✅ *Llevo:* ${articulo}\n👤 *Nombre:* ${nombre}\n\n👉 *Anota lo tuyo aquí:* ${urlLimpia}`;
+
+      document.getElementById("wa-preview").textContent = ultimoMensajeWa;
+      document.getElementById("wa-link").href = `https://wa.me/?text=${encodeURIComponent(ultimoMensajeWa)}`;
+      abrirModal("modal-whatsapp");
+    }
+
+    function copiarTextoWa() {
+      navigator.clipboard.writeText(ultimoMensajeWa);
+      alert("Mensaje copiado al portapapeles.");
+    }
+
+    function abrirAdmin() {
+      const pin = prompt("Ingresa el PIN de organizador:");
+      if (pin !== ADMIN_PIN) {
+        if (pin !== null) alert("PIN incorrecto.");
+        return;
+      }
+      renderizarAdminReservas();
+      abrirModal("modal-admin");
+    }
+
+    function guardarDatosEvento() {
+      const info = {
+        fecha: document.getElementById("admin-fecha").value.trim() || "Diciembre 2026",
+        hora: document.getElementById("admin-hora").value.trim() || "Por definir",
+        lugar: document.getElementById("admin-lugar").value.trim() || "Por confirmar"
+      };
+      localStorage.setItem("compartir_evento_info", JSON.stringify(info));
+      document.getElementById("display-fecha").textContent = info.fecha;
+      document.getElementById("display-hora").textContent = info.hora;
+      document.getElementById("display-lugar").textContent = info.lugar;
+      alert("Datos actualizados en pantalla.");
+    }
+
+    function copiarInvitacionConDatos() {
+      guardarDatosEvento();
+      const fecha = document.getElementById("display-fecha").textContent;
+      const hora = document.getElementById("display-hora").textContent;
+      const lugar = document.getElementById("display-lugar").textContent;
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const params = new URLSearchParams({ fecha, hora, lugar });
+      const enlaceFinal = `${baseUrl}?${params.toString()}`;
+
+      const msg = `🎄 *COMPARTIR NAVIDEÑO 2026* 🎄\n📅 *Fecha:* ${fecha}\n⏰ *Hora:* ${hora}\n📍 *Lugar:* ${lugar}\n\nEntra al enlace, elige lo que vas a llevar y aparta tu cupo en segundos 👇\n${enlaceFinal}`;
+      navigator.clipboard.writeText(msg);
+      alert("¡Invitación y enlace copiados! Pégalo en el grupo de WhatsApp.");
+    }
+
+    async function adminAgregarItem(e) {
+      e.preventDefault();
+      const categoria = document.getElementById("admin-new-cat").value;
+      const nombre = document.getElementById("admin-new-nombre").value.trim();
+      const descripcion = document.getElementById("admin-new-desc").value.trim();
+      const cupos_totales = parseInt(document.getElementById("admin-new-cupos").value, 10) || 1;
+
+      const { error } = await db.from("compartir_items").insert({
+        categoria,
+        nombre,
+        descripcion,
+        cupos_totales,
+        invitados: [],
+        orden: 50
+      });
+
+      if (error) {
+        alert("Error: " + error.message);
+        return;
+      }
+
+      document.getElementById("admin-new-nombre").value = "";
+      document.getElementById("admin-new-desc").value = "";
+      document.getElementById("admin-new-cupos").value = "1";
+      await cargarItems();
+    }
+
+    function renderizarAdminReservas() {
+      const box = document.getElementById("admin-lista-reservas");
+      if (!box) return;
+
+      box.innerHTML = itemsCache.map(item => {
+        const invitados = Array.isArray(item.invitados) ? item.invitados : [];
+        const listaInv = invitados.length
+          ? invitados.map(inv => `
+              <span class="inline-flex items-center gap-1 bg-white border border-slate-300 px-2 py-0.5 rounded-md">
+                ${escapeHtml(inv.nombre)}
+                <button onclick="adminLiberar(${item.id}, '${inv.id}')" title="Liberar cupo" class="text-red-600 font-extrabold ml-1 hover:text-red-800">&times;</button>
+              </span>`).join(" ")
+          : `<span class="text-slate-400 italic">Sin anotados</span>`;
+
+        return `
+          <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+            <div class="flex justify-between font-bold text-slate-800 mb-1">
+              <span>${escapeHtml(item.nombre)} (${invitados.length}/${item.cupos_totales})</span>
+              ${invitados.length === 0 ? `<button onclick="adminEliminarItem(${item.id})" class="text-[11px] text-red-600 underline">Eliminar</button>` : ''}
+            </div>
+            <div class="flex flex-wrap gap-1">${listaInv}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function adminLiberar(itemId, reservaId) {
+      if (!confirm("¿Liberar este cupo para que otra persona pueda tomarlo?")) return;
+      const { error } = await db.rpc("liberar_cupo", {
+        p_item_id: itemId,
+        p_reserva_id: reservaId
+      });
+      if (error) alert("Error al liberar: " + error.message);
+      await cargarItems();
+    }
+
+    async function adminEliminarItem(itemId) {
+      if (!confirm("¿Eliminar este artículo de la lista?")) return;
+      const { error } = await db.from("compartir_items").delete().eq("id", itemId);
+      if (error) alert("Error al eliminar: " + error.message);
+      await cargarItems();
+    }
+
+    function copiarResumenTotal() {
+      const fecha = document.getElementById("display-fecha").textContent;
+      const hora = document.getElementById("display-hora").textContent;
+      const lugar = document.getElementById("display-lugar").textContent;
+
+      let texto = `🎄 *RESUMEN COMPARTIR NAVIDEÑO 2026* 🎄\n📅 ${fecha} · ⏰ ${hora} · 📍 ${lugar}\n\n`;
+
+      const grupos = {};
+      itemsCache.forEach(i => {
+        if (!grupos[i.categoria]) grupos[i.categoria] = [];
+        grupos[i.categoria].push(i);
+      });
+
+      Object.keys(grupos).forEach(cat => {
+        texto += `*${cat.toUpperCase()}*\n`;
+        grupos[cat].forEach(item => {
+          const invs = Array.isArray(item.invitados) ? item.invitados.map(x => x.nombre) : [];
+          const faltan = Math.max(0, item.cupos_totales - invs.length);
+          const estado = invs.length ? invs.join(", ") : "_Disponible_";
+          const extra = faltan > 0 && invs.length > 0 ? ` _(falta ${faltan})_` : "";
+          texto += `• ${item.nombre}: ${estado}${extra}\n`;
+        });
+        texto += `\n`;
+      });
+
+      navigator.clipboard.writeText(texto.trim());
+      alert("Resumen consolidado copiado para WhatsApp.");
+    }
+
+    inicializarDatosEvento();
+    cargarItems();
+    suscribirRealtime();
+  </script>
+</body>
+</html>
