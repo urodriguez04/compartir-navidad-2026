@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>📊 Reporte en Vivo · Compartir Navideño 2026</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f1f5f9; }
+    .dash-gradient { background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #14532d 100%); }
+  </style>
+</head>
+<body class="text-slate-800 antialiased pb-16">
+
+  <!-- Encabezado Ejecutivo -->
+  <header class="dash-gradient text-white shadow-lg">
+    <div class="max-w-5xl mx-auto px-4 pt-6 pb-7">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center gap-1.5 bg-white/10 backdrop-blur-sm text-xs font-semibold px-3 py-1 rounded-full border border-white/15">
+            <span id="status-dot" class="w-2 h-2 rounded-full bg-amber-300 animate-pulse"></span>
+            <span id="status-text">Conectando...</span>
+          </span>
+          <span id="last-update" class="text-[11px] text-slate-300"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="cargarDatos()" class="inline-flex items-center gap-1 text-xs font-bold bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg transition">
+            🔄 Actualizar
+          </button>
+          <a href="./index.html" class="inline-flex items-center gap-1 text-xs font-bold bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg transition">
+            ← Volver a la lista
+          </a>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight">📊 Reporte · Compartir Navideño 2026</h1>
+          <p class="text-slate-300 text-xs sm:text-sm mt-1">Detalle en tiempo real de cupos y qué ha tomado cada participante.</p>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <button onclick="copiarReportePorPersonaWa()" class="bg-[#25D366] hover:bg-[#1ebe5d] text-slate-950 font-extrabold text-xs px-3.5 py-2.5 rounded-xl shadow transition">
+            📲 Copiar detalle por persona (WhatsApp)
+          </button>
+          <button onclick="exportarCSV()" class="bg-white/15 hover:bg-white/25 text-white font-bold text-xs px-3.5 py-2.5 rounded-xl border border-white/20 transition">
+            📥 Exportar Excel (CSV)
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 mt-6 space-y-6">
+
+    <!-- Alerta de error visible si algo falla -->
+    <div id="error-box" class="hidden bg-red-50 border border-red-300 text-red-900 rounded-2xl p-4 text-xs sm:text-sm"></div>
+
+    <!-- 1. TARJETAS KPI -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <div class="text-xs font-bold text-slate-500 uppercase">Progreso Cupos</div>
+        <div id="kpi-porcentaje" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0%</div>
+        <div id="kpi-cupos-sub" class="text-xs text-emerald-700 font-semibold mt-1">Cargando...</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <div class="text-xs font-bold text-slate-500 uppercase">Participantes Únicos</div>
+        <div id="kpi-personas" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0</div>
+        <div id="kpi-personas-sub" class="text-xs text-slate-500 font-medium mt-1">Meta grupo: ~27 personas</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <div class="text-xs font-bold text-slate-500 uppercase">Rubros Completos</div>
+        <div id="kpi-rubros-llenos" class="text-2xl sm:text-3xl font-extrabold text-slate-900 mt-1">0 / 0</div>
+        <div id="kpi-rubros-sub" class="text-xs text-amber-700 font-semibold mt-1">Calculando...</div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-2xs">
+        <div class="text-xs font-bold text-slate-500 uppercase">Cupos Disponibles</div>
+        <div id="kpi-disponibles" class="text-2xl sm:text-3xl font-extrabold text-red-700 mt-1">0</div>
+        <div class="text-xs text-slate-500 font-medium mt-1">Por asignar en el grupo</div>
+      </div>
+    </section>
+
+    <!-- 2. GRÁFICOS NATIVOS ULTRARRÁPIDOS -->
+    <section class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div class="lg:col-span-2 bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Cobertura por Categoría</h2>
+          <span class="text-[11px] text-slate-400 font-semibold">Cubiertos vs. Totales</span>
+        </div>
+        <div id="barras-categorias" class="space-y-3.5 text-xs">
+          <div class="text-slate-400">Cargando métricas...</div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-2xs flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-extrabold uppercase tracking-wider text-slate-700">Peso de Aportes</h2>
+            <span class="text-[11px] text-slate-400 font-semibold">Sobre cupos tomados</span>
+          </div>
+          <div id="barra-distribucion" class="w-full h-5 rounded-full bg-slate-100 overflow-hidden flex my-3"></div>
+          <div id="leyenda-distribucion" class="space-y-2 mt-4 text-xs"></div>
+        </div>
+        <div class="mt-4 pt-3 border-t border-slate-100 text-[11px] text-slate-400">
+          Sincronizado con Supabase en vivo.
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. DETALLE POR PERSONA (¿Qué ha tomado cada quien?) -->
+    <section class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-2xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">👤 Detalle por Participante (¿Qué lleva cada quien?)</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Agrupado automáticamente por persona con el desglose de todos sus artículos.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="buscador-persona" type="text" oninput="renderizarPersonas()" placeholder="Buscar persona o artículo..."
+            class="w-full sm:w-56 border border-slate-300 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+          <select id="filtro-cantidad" onchange="renderizarPersonas()" class="border border-slate-300 rounded-xl px-3 py-2 text-xs bg-white font-semibold text-slate-700">
+            <option value="todos">Todos los anotados</option>
+            <option value="multi">Llevan 2 o más artículos</option>
+            <option value="uno">Llevan 1 artículo</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="grid-personas" class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div class="col-span-full text-center py-8 text-slate-400 text-sm">Cargando participantes...</div>
+      </div>
+    </section>
+
+    <!-- 4. MATRIZ DE CONTROL POR ARTÍCULO Y FALTANTES -->
+    <section class="bg-white rounded-2xl p-4 sm:p-6 border border-slate-200 shadow-2xs">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+        <div>
+          <h2 class="text-base sm:text-lg font-extrabold text-slate-900">📋 Estado por Artículo y Faltantes</h2>
+          <p class="text-xs text-slate-500 mt-0.5">Vista rápida para detectar qué falta por cubrir antes del evento.</p>
+        </div>
+        <div class="flex gap-1.5 text-xs">
+          <button onclick="setFiltroTabla('todos')" id="tab-todos" class="px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white">Todos</button>
+          <button onclick="setFiltroTabla('faltantes')" id="tab-faltantes" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">Con faltantes</button>
+          <button onclick="setFiltroTabla('completos')" id="tab-completos" class="px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200">Completos</button>
+        </div>
+      </div>
+
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-slate-200 text-[11px] uppercase text-slate-500">
+              <th class="py-2.5 px-2">Artículo</th>
+              <th class="py-2.5 px-2">Categoría</th>
+              <th class="py-2.5 px-2 text-center">Cupos</th>
+              <th class="py-2.5 px-2">Asignado a</th>
+            </tr>
+          </thead>
+          <tbody id="tabla-articulos" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const SUPABASE_URL = "https://cyqbnwhpcffkdenxwsth.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_fNGMyFcXEWxmHQwjvt2dog_l4CZO85A";
+
+    let db = null;
+    let itemsData = [];
+    let personasAgrupadas = [];
+    let filtroTablaActual = "todos";
+
+    const CATEGORIAS_ORDEN = [
+      "Platos Principales",
+      "Pasapalos y Picadera",
+      "Postres y Dulces",
+      "Bebidas y Hielo",
+      "Desechables y Logística"
+    ];
+
+    const COLORES_CAT = [
+      "bg-red-700",
+      "bg-amber-500",
+      "bg-emerald-700",
+      "bg-sky-600",
+      "bg-slate-600"
+    ];
+
+    function mostrarError(msg) {
+      const box = document.getElementById("error-box");
+      box.classList.remove("hidden");
+      box.innerHTML = `<strong>⚠️ Aviso de conexión:</strong> ${escapeHtml(msg)}`;
+      document.getElementById("status-dot").className = "w-2 h-2 rounded-full bg-red-400";
+      document.getElementById("status-text").textContent = "Sin conexión";
+    }
+
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function obtenerIniciales(nombre) {
+      const partes = nombre.trim().split(/\s+/);
+      if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
+      return (partes[0][0] + partes[partes.length - 1][0]).toUpperCase();
+    }
+
+    // Lectura directa por REST API como respaldo si el SDK externo tarda en cargar en 4G
+    async function fetchDirectoSupabase() {
+      const resp = await fetch(`${SUPABASE_URL}/rest/v1/compartir_items?select=*&order=orden.asc,id.asc`, {
+        headers: {
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": `Bearer ${SUPABASE_ANON_KEY}`
+        }
+      });
+      if (!resp.ok) {
+        throw new Error(`HTTP ${resp.status} al consultar Supabase`);
+      }
+      return await resp.json();
+    }
+
+    async function cargarDatos() {
+      try {
+        let data = null;
+
+        if (window.supabase) {
+          if (!db) {
+            db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+          }
+          const res = await db
+            .from("compartir_items")
+            .select("*")
+            .order("orden", { ascending: true })
+            .order("id", { ascending: true });
+
+          if (res.error) throw new Error(res.error.message);
+          data = res.data;
+        } else {
+          data = await fetchDirectoSupabase();
+        }
+
+        document.getElementById("error-box").classList.add("hidden");
+        document.getElementById("status-dot").className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+        document.getElementById("status-text").textContent = "En vivo · Sincronizado";
+        document.getElementById("last-update").textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+        itemsData = data || [];
+        procesarAnalitica();
+      } catch (e) {
+        mostrarError(e.message || "Error inesperado al cargar el reporte.");
+      }
+    }
+
+    function procesarAnalitica() {
+      let totalCupos = 0;
+      let totalOcupados = 0;
+      let rubrosCompletos = 0;
+
+      const mapaPersonas = new Map();
+      const statsCat = {};
+
+      CATEGORIAS_ORDEN.forEach(cat => {
+        statsCat[cat] = { cubiertos: 0, totales: 0 };
+      });
+
+      itemsData.forEach(item => {
+        const invs = Array.isArray(item.invitados) ? item.invitados : [];
+        const ocupados = invs.length;
+        const disp = Math.max(0, item.cupos_totales - ocupados);
+
+        totalCupos += item.cupos_totales;
+        totalOcupados += ocupados;
+        if (disp === 0 && item.cupos_totales > 0) rubrosCompletos++;
+
+        if (!statsCat[item.categoria]) statsCat[item.categoria] = { cubiertos: 0, totales: 0 };
+        statsCat[item.categoria].cubiertos += ocupados;
+        statsCat[item.categoria].totales += item.cupos_totales;
+
+        invs.forEach(inv => {
+          const rawName = (inv.nombre || "Sin nombre").trim();
+          const key = rawName.toLowerCase();
+
+          if (!mapaPersonas.has(key)) {
+            mapaPersonas.set(key, {
+              nombre: rawName,
+              articulos: []
+            });
+          }
+          mapaPersonas.get(key).articulos.push({
+            id: item.id,
+            nombre: item.nombre,
+            categoria: item.categoria,
+            descripcion: item.descripcion || ""
+          });
+        });
+      });
+
+      personasAgrupadas = Array.from(mapaPersonas.values()).sort((a, b) => {
+        if (b.articulos.length !== a.articulos.length) return b.articulos.length - a.articulos.length;
+        return a.nombre.localeCompare(b.nombre, 'es');
+      });
+
+      const pct = totalCupos > 0 ? Math.round((totalOcupados / totalCupos) * 100) : 0;
+      const totalDisponibles = Math.max(0, totalCupos - totalOcupados);
+
+      document.getElementById("kpi-porcentaje").textContent = `${pct}%`;
+      document.getElementById("kpi-cupos-sub").textContent = `${totalOcupados} de ${totalCupos} cupos cubiertos`;
+
+      document.getElementById("kpi-personas").textContent = personasAgrupadas.length;
+      const faltanPersonas = Math.max(0, 27 - personasAgrupadas.length);
+      document.getElementById("kpi-personas-sub").textContent = faltanPersonas > 0
+        ? `Faltan ~${faltanPersonas} de 27 estimados`
+        : `¡Meta de 27 participantes alcanzada!`;
+
+      document.getElementById("kpi-rubros-llenos").textContent = `${rubrosCompletos} / ${itemsData.length}`;
+      document.getElementById("kpi-rubros-sub").textContent = `${itemsData.length - rubrosCompletos} artículos aún abiertos`;
+
+      document.getElementById("kpi-disponibles").textContent = totalDisponibles;
+
+      renderizarGraficosNativos(statsCat, totalOcupados);
+      renderizarPersonas();
+      renderizarTabla();
+    }
+
+    function renderizarGraficosNativos(statsCat, totalOcupados) {
+      const categorias = Object.keys(statsCat);
+      const contBarras = document.getElementById("barras-categorias");
+
+      contBarras.innerHTML = categorias.map(cat => {
+        const { cubiertos, totales } = statsCat[cat];
+        const pct = totales > 0 ? Math.round((cubiertos / totales) * 100) : 0;
+        return `
+          <div>
+            <div class="flex justify-between font-bold text-slate-700 mb-1">
+              <span>${escapeHtml(cat)}</span>
+              <span class="text-slate-500">${cubiertos}/${totales} (${pct}%)</span>
+            </div>
+            <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+              <div class="h-3 bg-emerald-700 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const barraDist = document.getElementById("barra-distribucion");
+      const leyendaDist = document.getElementById("leyenda-distribucion");
+
+      if (totalOcupados === 0) {
+        barraDist.innerHTML = `<div class="w-full bg-slate-200"></div>`;
+        leyendaDist.innerHTML = `<p class="text-slate-400 italic">Aún no hay cupos apartados para calcular distribución.</p>`;
+        return;
+      }
+
+      barraDist.innerHTML = categorias.map((cat, idx) => {
+        const pct = (statsCat[cat].cubiertos / totalOcupados) * 100;
+        if (pct <= 0) return "";
+        const color = COLORES_CAT[idx % COLORES_CAT.length];
+        return `<div class="${color} h-full" style="width: ${pct}%" title="${escapeHtml(cat)}: ${statsCat[cat].cubiertos}"></div>`;
+      }).join("");
+
+      leyendaDist.innerHTML = categorias.map((cat, idx) => {
+        const cant = statsCat[cat].cubiertos;
+        const pct = Math.round((cant / totalOcupados) * 100);
+        const color = COLORES_CAT[idx % COLORES_CAT.length];
+        return `
+          <div class="flex items-center justify-between">
+            <span class="inline-flex items-center gap-2 text-slate-700 font-medium">
+              <span class="w-2.5 h-2.5 rounded-full ${color}"></span>
+              ${escapeHtml(cat)}
+            </span>
+            <span class="font-bold text-slate-900">${cant} (${pct}%)</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderizarPersonas() {
+      const grid = document.getElementById("grid-personas");
+      const query = document.getElementById("buscador-persona").value.trim().toLowerCase();
+      const filtro = document.getElementById("filtro-cantidad").value;
+
+      const filtradas = personasAgrupadas.filter(p => {
+        if (filtro === "multi" && p.articulos.length < 2) return false;
+        if (filtro === "uno" && p.articulos.length !== 1) return false;
+
+        if (!query) return true;
+        const matchNombre = p.nombre.toLowerCase().includes(query);
+        const matchArt = p.articulos.some(a => a.nombre.toLowerCase().includes(query) || a.categoria.toLowerCase().includes(query));
+        return matchNombre || matchArt;
+      });
+
+      if (!filtradas.length) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-400 text-xs sm:text-sm">No hay participantes registrados con ese criterio aún.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtradas.map(p => {
+        const itemsHtml = p.articulos.map(a => `
+          <li class="flex items-start justify-between gap-2 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1.5 text-xs">
+            <span class="font-bold text-slate-800">• ${escapeHtml(a.nombre)}</span>
+            <span class="shrink-0 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-500">
+              ${escapeHtml(a.categoria)}
+            </span>
+          </li>
+        `).join("");
+
+        return `
+          <div class="border border-slate-200 rounded-xl p-3.5 hover:border-emerald-300 transition bg-white">
+            <div class="flex items-center justify-between gap-2 mb-2.5">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-full bg-emerald-100 text-emerald-800 font-extrabold text-xs flex items-center justify-center shrink-0">
+                  ${escapeHtml(obtenerIniciales(p.nombre))}
+                </div>
+                <div class="truncate">
+                  <h3 class="font-extrabold text-sm text-slate-900 truncate">${escapeHtml(p.nombre)}</h3>
+                </div>
+              </div>
+              <span class="shrink-0 text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${
+                p.articulos.length > 1 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              }">
+                ${p.articulos.length} ${p.articulos.length === 1 ? 'artículo' : 'artículos'}
+              </span>
+            </div>
+            <ul class="space-y-1.5">${itemsHtml}</ul>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function setFiltroTabla(filtro) {
+      filtroTablaActual = filtro;
+      ["todos", "faltantes", "completos"].forEach(f => {
+        const btn = document.getElementById("tab-" + f);
+        if (f === filtro) {
+          btn.className = "px-3 py-1.5 rounded-lg font-bold bg-slate-900 text-white";
+        } else {
+          btn.className = "px-3 py-1.5 rounded-lg font-bold bg-slate-100 text-slate-600 hover:bg-slate-200";
+        }
+      });
+      renderizarTabla();
+    }
+
+    function renderizarTabla() {
+      const tbody = document.getElementById("tabla-articulos");
+      const filtrados = itemsData.filter(item => {
+        const ocupados = Array.isArray(item.invitados) ? item.invitados.length : 0;
+        const disp = Math.max(0, item.cupos_totales - ocupados);
+        if (filtroTablaActual === "faltantes") return disp > 0;
+        if (filtroTablaActual === "completos") return disp === 0;
+        return true;
+      });
+
+      tbody.innerHTML = filtrados.map(item => {
+        const invs = Array.isArray(item.invitados) ? item.invitados : [];
+        const ocupados = invs.length;
+        const lleno = ocupados >= item.cupos_totales;
+        const nombres = invs.length
+          ? invs.map(i => `<span class="inline-block bg-emerald-50 text-emerald-900 border border-emerald-200 px-2 py-0.5 rounded-full text-[11px] font-semibold mr-1 mb-1">${escapeHtml(i.nombre)}</span>`).join("")
+          : `<span class="text-slate-400 italic text-xs">Sin asignar</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50/70">
+            <td class="py-3 px-2 font-bold text-slate-900">${escapeHtml(item.nombre)}</td>
+            <td class="py-3 px-2 text-xs text-slate-500">${escapeHtml(item.categoria)}</td>
+            <td class="py-3 px-2 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                lleno ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'
+              }">
+                ${ocupados}/${item.cupos_totales}
+              </span>
+            </td>
+            <td class="py-3 px-2">${nombres}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function copiarReportePorPersonaWa() {
+      if (!personasAgrupadas.length) {
+        alert("Aún no hay participantes anotados para generar el reporte.");
+        return;
+      }
+
+      let texto = `📊 *DETALLE POR PARTICIPANTE · COMPARTIR 2026* 🎄\n`;
+      texto += `👥 *Total anotados:* ${personasAgrupadas.length} personas\n\n`;
+
+      personasAgrupadas.forEach((p, idx) => {
+        const lista = p.articulos.map(a => a.nombre).join(" + ");
+        texto += `${idx + 1}. *${p.nombre}:* ${lista}\n`;
+      });
+
+      navigator.clipboard.writeText(texto.trim());
+      alert("¡Reporte agrupado por persona copiado! Listo para pegar en WhatsApp.");
+    }
+
+    function exportarCSV() {
+      const filas = [["Participante", "Articulo", "Categoria", "Estado_Cupo"]];
+
+      personasAgrupadas.forEach(p => {
+        p.articulos.forEach(a => {
+          filas.push([p.nombre, a.nombre, a.categoria, "Confirmado"]);
+        });
+      });
+
+      itemsData.forEach(item => {
+        const ocupados = Array.isArray(item.invitados) ? item.invitados.length : 0;
+        const faltan = Math.max(0, item.cupos_totales - ocupados);
+        for (let i = 0; i < faltan; i++) {
+          filas.push(["(Cupo disponible)", item.nombre, item.categoria, "Pendiente"]);
+        }
+      });
+
+      const csvContent = "\uFEFF" + filas.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "reporte_compartir_navidad_2026.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function suscribirRealtime() {
+      if (!db) return;
+      db.channel("reporte-compartir-live")
+        .on("postgres_changes", { event: "*", schema: "public", table: "compartir_items" }, () => {
+          cargarDatos();
+        })
+        .subscribe();
+    }
+
+    cargarDatos().then(() => suscribirRealtime());
+  </script>
+</body>
+</html>
